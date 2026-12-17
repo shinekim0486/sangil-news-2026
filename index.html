@@ -13,12 +13,11 @@
     .app{height:100%;display:grid;grid-template-rows:auto 1fr auto}
     .bar{display:flex;align-items:center;gap:.55rem;padding:.65rem max(.75rem,env(safe-area-inset-left));background:#0d2233e8;backdrop-filter:blur(12px);z-index:5;box-shadow:0 1px #ffffff1c}
     .brand{font-weight:800;letter-spacing:-.03em;margin-right:auto;white-space:nowrap}.sub{font-size:.78rem;opacity:.68;margin-left:.4rem}
-    .control{border:1px solid #ffffff2c;background:#ffffff12;color:white;border-radius:999px;min-width:2.45rem;height:2.45rem;padding:0 .8rem;display:inline-grid;place-items:center;text-decoration:none;cursor:pointer}
+    .control{border:1px solid #ffffff2c;background:#ffffff12;color:white;border-radius:999px;min-width:2.45rem;height:2.45rem;padding:0 .8rem;display:inline-grid;place-items:center;text-decoration:none;cursor:pointer;white-space:nowrap}
     .control:hover,.control:focus-visible{background:#ffffff26;outline:2px solid #8ad6ff;outline-offset:2px}
 
     .stage{position:relative;min-height:0}
-    .scroller{position:absolute;inset:0;overflow:auto;display:flex;padding:1rem 4.5rem;touch-action:pan-y;overscroll-behavior:contain}
-    .scroller.zoomed{touch-action:auto}
+    .scroller{position:absolute;inset:0;overflow:auto;display:flex;padding:1rem 4.5rem;touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none}
     .book{position:relative;margin:auto;flex:none;perspective:2600px;transition:transform var(--dur) var(--ease)}
     .slot{position:absolute;top:0;width:var(--pw);height:var(--ph);background:white;box-shadow:0 18px 50px #0008}
     .slot.L{left:0}.slot.R{left:var(--pw)}
@@ -63,6 +62,26 @@
     .status{display:flex;align-items:center;justify-content:center;gap:.7rem;padding:.55rem;background:#0d2233e8;font-variant-numeric:tabular-nums}
     .range{width:min(44vw,420px);accent-color:#59b8ee}.hint{font-size:.76rem;opacity:.67}
     .error{max-width:38rem;margin:auto;padding:1.4rem;border-radius:1rem;background:#7f1d1d;color:white;line-height:1.55}
+    /* 손바닥 커서: 잡고 밀어서 넘기기 */
+    .scroller{cursor:grab}.scroller.dragging{cursor:grabbing}
+    .scroller.loupe-on{cursor:zoom-in}
+    .scroller.zoomed:not(.loupe-on){cursor:grab}
+    .control svg{width:1.15rem;height:1.15rem}.control.with-label{display:inline-flex;gap:.35rem;align-items:center}
+    .control[aria-pressed="true"]{background:#59b8ee;color:#06131d;border-color:#59b8ee}
+    /* 돋보기 */
+    .loupe{position:fixed;z-index:20;width:var(--ls);height:var(--ls);border-radius:50%;pointer-events:none;overflow:hidden;background:white;border:4px solid #fff;box-shadow:0 0 0 2px #1d6a96,0 14px 40px #000a,inset 0 0 18px #0003;translate:-50% -50%}
+    .loupe[hidden]{display:none}.loupe canvas{display:block;width:100%;height:100%}
+    .loupe::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffff55,transparent 35%)}
+    :root{--ls:230px}
+    /* 처음 안내: 손바닥 + 돋보기 */
+    .guide{position:absolute;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none;transition:opacity .5s}
+    .guide.hide{opacity:0}
+    .guide-box{display:flex;gap:1.6rem;align-items:center;background:#06131de6;color:white;padding:1.1rem 1.5rem;border-radius:1.1rem;box-shadow:0 14px 40px #0009;font-size:.95rem;line-height:1.4}
+    .guide-item{display:flex;flex-direction:column;align-items:center;gap:.45rem;text-align:center}
+    .guide-item svg{width:2.8rem;height:2.8rem;color:#8ad6ff}
+    .guide .hand svg{animation:swipe 1.6s ease-in-out infinite}
+    @keyframes swipe{0%,100%{transform:translateX(18px) rotate(8deg)}50%{transform:translateX(-18px) rotate(-8deg)}}
+    @media(max-width:680px){:root{--ls:170px}.guide-box{gap:1rem;padding:.9rem 1.1rem;font-size:.85rem}.control.with-label span{display:none}}
     @media(max-width:680px){.sub,.hint,.desktop-only{display:none}.bar{padding:.5rem}.brand{font-size:.92rem}.control{height:2.3rem;min-width:2.3rem;padding:0 .65rem}.scroller{padding:.55rem 2.7rem}.arrow{width:2.25rem;height:3.5rem;border-radius:.75rem}.prev-btn{left:.2rem}.next-btn{right:.2rem}.status{padding:.45rem}.range{width:55vw}}
     @media(prefers-reduced-motion:reduce){:root{--dur:.01ms}}
   </style>
@@ -74,6 +93,7 @@
       <button class="control" id="zoomOut" aria-label="축소">−</button>
       <span id="zoomLabel" class="desktop-only" aria-live="polite">100%</span>
       <button class="control" id="zoomIn" aria-label="확대">＋</button>
+      <button class="control with-label" id="loupeBtn" aria-pressed="false" aria-label="돋보기" title="돋보기 (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/><path d="M10.5 7.5v6M7.5 10.5h6"/></svg><span>돋보기</span></button>
       <button class="control" id="fullscreen" aria-label="전체 화면">⛶</button>
       <a class="control" href="newspaper.pdf" download aria-label="PDF 다운로드">↓ PDF</a>
     </header>
@@ -81,6 +101,7 @@
       <div class="scroller" id="scroller">
         <div class="book" id="book"><div class="slot L empty" id="slotL"></div><div class="slot R empty" id="slotR"></div></div>
       </div>
+      <div class="guide" id="guide" hidden><div class="guide-box"><div class="guide-item hand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><div>밀어서 넘기기<br>확대하면 끌어서 살펴보기</div></div><div class="guide-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/><path d="M10.5 7.5v6M7.5 10.5h6"/></svg><div>돋보기로 대고 보기<br>두 번 눌러 확대</div></div></div></div>
       <div class="loading" id="loading"><span id="loadMsg">신문을 불러오는 중…</span></div>
       <button class="arrow prev-btn" id="prev" aria-label="이전 면">‹</button>
       <button class="arrow next-btn" id="next" aria-label="다음 면">›</button>
@@ -88,9 +109,10 @@
     <footer class="status">
       <span id="counter">– / 8면</span>
       <input class="range" id="pager" type="range" min="1" max="5" value="1" aria-label="면 선택">
-      <span class="hint">← → 키 또는 화면을 밀어 넘기세요</span>
+      <span class="hint">밀어서 넘기기 · 두 번 눌러 확대 · Ctrl+휠 확대 · M 돋보기</span>
     </footer>
   </main>
+  <div class="loupe" id="loupe" hidden><canvas id="loupeCanvas"></canvas></div>
   <script type="module">
     import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
     const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38';
@@ -120,7 +142,7 @@
       return cache.get(key);
     }
     function copy(src){const c=document.createElement('canvas');c.width=src.width;c.height=src.height;c.getContext('2d').drawImage(src,0,0);return c}
-    function fill(el,src){el.replaceChildren();el.classList.toggle('empty',!src);if(src)el.appendChild(copy(src))}
+    function fill(el,src,n){el.replaceChildren();el.classList.toggle('empty',!src);el.dataset.face=src?n:'';if(src)el.appendChild(copy(src))}
     function shiftFor(v){ // 앞표지·뒷표지만 있을 때 책을 가운데로
       if(mode!=='spread')return 0;
       if(!v[0])return -pageW/2; if(!v[1])return pageW/2; return 0;
@@ -133,7 +155,7 @@
       mode=roomW/roomH>1.05?'spread':'single';views=mode==='spread'?SPREAD:SINGLE;
       cur=Math.max(0,views.findIndex(v=>v.includes(first)));
       const cols=mode==='spread'?2:1, fit=Math.min(roomW/(halfPt*cols),roomH/hPt), css=fit*zoom;
-      const newScale=css*Math.min(devicePixelRatio||1,2);
+      const newScale=Math.min(css*Math.min(devicePixelRatio||1,2),4096/halfPt);
       if(Math.abs(newScale-renderScale)>1e-3){renderScale=newScale;cache.clear()}
       pageW=halfPt*css;
       book.style.setProperty('--pw',pageW+'px');book.style.setProperty('--ph',hPt*css+'px');
@@ -149,8 +171,8 @@
     function prefetch(){for(const i of [cur-1,cur+1])if(views[i])views[i].forEach(n=>face(n))}
     async function show(){
       const v=views[cur];
-      if(mode==='spread'){const [l,r]=await Promise.all(v.map(face));fill(slotL,l);fill(slotR,r)}
-      else{fill(slotR,await face(v[0]))}
+      if(mode==='spread'){const [l,r]=await Promise.all(v.map(face));fill(slotL,l,v[0]);fill(slotR,r,v[1])}
+      else{fill(slotR,await face(v[0]),v[0])}
       book.style.transition='none';book.style.transform=`translateX(${shiftFor(v)}px)`;book.offsetWidth;book.style.transition='';
       updateUI();prefetch();
     }
@@ -163,45 +185,132 @@
     const ended=leaf=>new Promise(r=>{leaf.addEventListener('animationend',e=>{if(e.target===leaf)r()});setTimeout(r,1600)});
     async function go(n){
       if(!ready||busy||n<0||n>=views.length||n===cur)return;
-      busy=true;
+      busy=true;loupe.hidden=true;hideGuide();
       const dir=n>cur?'next':'prev', A=views[cur], B=views[n];
       let leaf;
       if(mode==='spread'){
         const [aL,aR,bL,bR]=await Promise.all([A[0],A[1],B[0],B[1]].map(face));
-        if(dir==='next'){fill(slotR,bR);leaf=makeLeaf('next',aR,bL)}   // 오른쪽 반 면이 가운데 접는 선을 따라 왼쪽으로 넘어감
-        else{fill(slotL,bL);leaf=makeLeaf('prev',aL,bR)}               // 왼쪽 반 면이 오른쪽으로 되넘어감
+        if(dir==='next'){fill(slotR,bR,B[1]);leaf=makeLeaf('next',aR,bL)}   // 오른쪽 반 면이 가운데 접는 선을 따라 왼쪽으로 넘어감
+        else{fill(slotL,bL,B[0]);leaf=makeLeaf('prev',aL,bR)}               // 왼쪽 반 면이 오른쪽으로 되넘어감
         book.appendChild(leaf);book.classList.add('turning');
         book.style.transform=`translateX(${shiftFor(B)}px)`;
         await ended(leaf);
-        if(dir==='next')fill(slotL,bL);else fill(slotR,bR);
+        if(dir==='next')fill(slotL,bL,B[0]);else fill(slotR,bR,B[1]);
       }else{
         const [a,b]=await Promise.all([face(A[0]),face(B[0])]);
-        if(dir==='next'){fill(slotR,b);leaf=makeLeaf('next',a,null)}   // 현재 면이 왼쪽 모서리를 축으로 넘어감
+        if(dir==='next'){fill(slotR,b,B[0]);leaf=makeLeaf('next',a,null)}   // 현재 면이 왼쪽 모서리를 축으로 넘어감
         else{leaf=makeLeaf('prev',b,null)}                               // 앞 면이 되넘어와 덮음
         book.appendChild(leaf);book.classList.add('turning');
         await ended(leaf);
-        fill(slotR,b);
+        fill(slotR,b,B[0]);
       }
       leaf.remove();book.classList.remove('turning');
       cur=n;updateUI();prefetch();busy=false;
       if(pendingLayout){pendingLayout=false;relayout()}
     }
-    async function relayout(){if(!ready)return;if(busy){pendingLayout=true;return}layout();await show()}
+    async function relayout(after){if(!ready)return;if(busy){pendingLayout=true;return}layout();after?.();await show()}
     $('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
     $('pager').onchange=e=>go(+e.target.value-1);
-    const setZoom=z=>{zoom=Math.round(Math.min(2.2,Math.max(.7,z))*100)/100;$('zoomLabel').textContent=Math.round(zoom*100)+'%';relayout()};
-    $('zoomIn').onclick=()=>setZoom(zoom+.15);$('zoomOut').onclick=()=>setZoom(zoom-.15);
+    // 확대: 가리킨 곳을 기준으로 커지고, 그 자리가 화면에서 움직이지 않게 스크롤 보정
+    const ZMIN=.7,ZMAX=4;
+    function setZoomAt(z,cx,cy){
+      z=Math.round(Math.min(ZMAX,Math.max(ZMIN,z))*100)/100;if(z===zoom)return;
+      const sr=scroller.getBoundingClientRect();cx??=sr.left+sr.width/2;cy??=sr.top+sr.height/2;
+      const r=book.getBoundingClientRect(),fx=(cx-r.left)/r.width,fy=(cy-r.top)/r.height;
+      zoom=z;$('zoomLabel').textContent=Math.round(zoom*100)+'%';
+      relayout(()=>{book.style.transition='none';const v=views[cur];book.style.transform=`translateX(${shiftFor(v)}px)`;
+        const r2=book.getBoundingClientRect();scroller.scrollLeft+=r2.left+fx*r2.width-cx;scroller.scrollTop+=r2.top+fy*r2.height-cy;});
+    }
+    const setZoom=z=>setZoomAt(z);
+    $('zoomIn').onclick=()=>setZoom(zoom<1?zoom+.15:zoom*1.35);$('zoomOut').onclick=()=>setZoom(zoom<=1?zoom-.15:zoom/1.35);
+    scroller.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();setZoomAt(zoom*Math.exp(-e.deltaY*0.0025),e.clientX,e.clientY)},{passive:false});
+    addEventListener('keydown',e=>{if(e.key==='+'||e.key==='=')setZoom(zoom*1.35);if(e.key==='-')setZoom(zoom/1.35);if(e.key==='0')setZoom(1)});
     $('fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
     addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='PageUp')go(cur-1);if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){e.preventDefault();go(cur+1)}});
-    let startX=0;scroller.addEventListener('pointerdown',e=>startX=e.clientX);
-    scroller.addEventListener('pointerup',e=>{if(zoom>1)return;const dx=e.clientX-startX;if(Math.abs(dx)>45)go(cur+(dx<0?1:-1))});
+    // 손바닥: 기본 크기에서는 밀어서 넘기기, 확대했을 때는 잡고 끌어서 구석구석 살펴보기
+    // 두 손가락: 벌리고 오므려 확대·축소 / 두 번 누르기: 그 자리 확대 ↔ 원래 크기
+    const pts=new Map();let drag=null,pinch=null,lastTap=0;
+    const dist=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+    const mid=()=>{const [a,b]=[...pts.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
+    scroller.addEventListener('pointerdown',e=>{
+      hideGuide();
+      if(e.target.closest('button'))return;
+      pts.set(e.pointerId,{x:e.clientX,y:e.clientY});try{scroller.setPointerCapture(e.pointerId)}catch{}
+      if(pts.size===2){drag=null;loupe.hidden=true;const m=mid(),r=book.getBoundingClientRect();
+        pinch={d0:dist(),k:1};book.style.transformOrigin=`${m.x-r.left}px ${m.y-r.top}px`;scroller.classList.remove('dragging');return}
+      if(loupeOn){moveLoupe(e);return}
+      drag={x:e.clientX,y:e.clientY,sl:scroller.scrollLeft,st:scroller.scrollTop,moved:false};scroller.classList.add('dragging');
+    });
+    scroller.addEventListener('pointermove',e=>{
+      if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(pinch&&pts.size===2){pinch.k=Math.min(ZMAX/zoom,Math.max(ZMIN/zoom,dist()/pinch.d0));book.style.scale=pinch.k;return}
+      if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>6)drag.moved=true;
+        if(zoom>1){scroller.scrollLeft=drag.sl-dx;scroller.scrollTop=drag.st-dy}}
+    });
+    function endPointer(e){
+      if(!pts.has(e.pointerId))return;
+      if(pinch){const m=mid();pts.delete(e.pointerId);if(pts.size<2){const k=pinch.k;pinch=null;book.style.scale='';book.style.transformOrigin='';setZoomAt(zoom*k,m.x,m.y)}return}
+      pts.delete(e.pointerId);scroller.classList.remove('dragging');
+      if(loupeOn){if(e.pointerType==='touch')loupe.hidden=true;return}
+      if(!drag)return;const d=drag;drag=null;const dx=e.clientX-d.x;
+      if(!d.moved&&e.type==='pointerup'){ // 두 번 누르기 → 확대 전환
+        const now=Date.now();if(now-lastTap<320){lastTap=0;setZoomAt(zoom>1?1:2.2,e.clientX,e.clientY);return}lastTap=now;return}
+      if(zoom<=1&&e.type==='pointerup'&&Math.abs(dx)>45)go(cur+(dx<0?1:-1));
+    }
+    scroller.addEventListener('pointerup',endPointer);scroller.addEventListener('pointercancel',endPointer);
+
+    // 돋보기
+    const loupe=$('loupe'),lc=$('loupeCanvas'),lctx=lc.getContext('2d'),LZ=2.6;
+    let loupeOn=false,lastPt=null,hiCache=new Map();
+    function hiFace(n){ // 돋보기용 고해상도 면
+      const s=Math.min(pageW/halfPt*LZ*Math.min(devicePixelRatio||1,2),4200/halfPt), key=n+'@'+s.toFixed(3);
+      if(!hiCache.has(key)){if(hiCache.size>6)hiCache.clear();hiCache.set(key,(async()=>{
+        const [pg,side]=FACE[n], page=await pdf.getPage(pg);
+        const vp=page.getViewport({scale:s,offsetX:side==='R'?-halfPt*s:0});
+        const c=document.createElement('canvas');c.width=Math.floor(halfPt*s);c.height=Math.floor(hPt*s);
+        await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;c.done=true;return c})())}
+      return hiCache.get(key);
+    }
+    let lowRes={};
+    async function moveLoupe(e){
+      lastPt={x:e.clientX,y:e.clientY};
+      if(!loupeOn||busy){loupe.hidden=true;return}
+      const slot=[slotL,slotR].find(el=>{if(el.classList.contains('empty')||getComputedStyle(el).display==='none')return false;const r=el.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
+      if(!slot){loupe.hidden=true;scroller.style.cursor='';return}
+      scroller.style.cursor='none';
+      const touch=e.pointerType==='touch', size=loupe.offsetWidth||230;
+      loupe.style.left=e.clientX+'px';loupe.style.top=(e.clientY-(touch?size*0.75:0))+'px';loupe.hidden=false;
+      const r=slot.getBoundingClientRect(), fx=(e.clientX-r.left)/r.width, fy=(e.clientY-r.top)/r.height, n=+slot.dataset.face;
+      const dpr=Math.min(devicePixelRatio||1,2);lc.width=lc.height=Math.round(size*dpr);
+      const p=hiFace(n);
+      const src=await Promise.race([p,new Promise(res=>setTimeout(()=>res(slot.querySelector('canvas')),30))]);
+      if(!lastPt||lastPt.x!==e.clientX||lastPt.y!==e.clientY)return;
+      const view=size/(r.width*LZ); // 원본 대비 보이는 비율
+      const sw=src.width*view, sh=sw;
+      lctx.fillStyle='#fff';lctx.fillRect(0,0,lc.width,lc.height);
+      lctx.drawImage(src,fx*src.width-sw/2,fy*src.height-sh/2,sw,sh,0,0,lc.width,lc.height);
+      if(!src.done)p.then(()=>{if(lastPt&&lastPt.x===e.clientX&&lastPt.y===e.clientY)moveLoupe(e)});
+    }
+    function setLoupe(on){
+      loupeOn=on;$('loupeBtn').setAttribute('aria-pressed',on);scroller.classList.toggle('loupe-on',on);
+      if(!on){loupe.hidden=true;scroller.style.cursor=''}
+    }
+    $('loupeBtn').onclick=()=>{hideGuide();setLoupe(!loupeOn)};
+    scroller.addEventListener('pointermove',e=>{if(loupeOn&&!pinch&&(e.pointerType!=='touch'||pts.has(e.pointerId)))moveLoupe(e)});
+    scroller.addEventListener('pointerleave',()=>{loupe.hidden=true});
+    addEventListener('keydown',e=>{if(e.key==='m'||e.key==='M'||e.key==='ㅡ')setLoupe(!loupeOn);if(e.key==='Escape')setLoupe(false)});
+
+    // 처음 안내
+    let guideTimer;
+    function hideGuide(){const g=$('guide');if(g.hidden||g.classList.contains('hide'))return;g.classList.add('hide');setTimeout(()=>g.hidden=true,500);clearTimeout(guideTimer)}
+    function showGuide(){let seen=false;try{seen=localStorage.getItem('sangil-guide')==='1';localStorage.setItem('sangil-guide','1')}catch{}if(seen)return;$('guide').hidden=false;guideTimer=setTimeout(hideGuide,4500)}
     let timer;new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(relayout,150)}).observe(scroller);
     try{
       const task=pdfjsLib.getDocument({url:'newspaper.pdf',cMapUrl:PDFJS+'/cmaps/',cMapPacked:true,standardFontDataUrl:PDFJS+'/standard_fonts/'});
       task.onProgress=({loaded,total})=>{if(total)$('loadMsg').textContent=`신문을 불러오는 중… ${Math.min(99,Math.round(loaded/total*100))}%`};
       pdf=await task.promise;
       const v=(await pdf.getPage(1)).getViewport({scale:1});halfPt=v.width/2;hPt=v.height;
-      ready=true;layout();await show();$('loading').hidden=true;
+      ready=true;layout();await show();$('loading').hidden=true;showGuide();
     }catch(e){$('loading').hidden=true;scroller.innerHTML='<div class="error"><b>전자책을 불러오지 못했습니다.</b><br>이 폴더를 웹 서버에 게시한 뒤 접속해 주세요. 파일을 직접 더블클릭한 경우에는 PDF 보안 정책 때문에 표시되지 않을 수 있습니다.</div>';console.error(e)}
   </script>
 </body>
