@@ -72,15 +72,23 @@
     .loupe::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 32% 28%,#ffffff55,transparent 35%)}
     :root{--ls:230px}
     /* 처음 안내: 손바닥 + 돋보기 */
-    .guide{position:absolute;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none;transition:opacity .5s}
-    .guide.hide{opacity:0}
-    .guide-box{display:flex;gap:1.6rem;align-items:center;background:#06131de6;color:white;padding:1.1rem 1.5rem;border-radius:1.1rem;box-shadow:0 14px 40px #0009;font-size:.95rem;line-height:1.4}
-    .guide-item{display:flex;flex-direction:column;align-items:center;gap:.45rem;text-align:center}
-    .guide-item svg{width:2.8rem;height:2.8rem;color:#8ad6ff}
+    /* 손바닥 도구 상자: 화면 구석에 놓이고, 손잡이(⋮⋮)를 끌어 원하는 곳으로 옮김 */
+    .guide{position:absolute;z-index:6;width:max-content;white-space:nowrap;left:5rem;bottom:1rem;display:flex;align-items:stretch;background:#06131de6;color:white;border-radius:1rem;box-shadow:0 14px 40px #0009;border:1px solid #ffffff22;user-select:none;-webkit-user-select:none;touch-action:none}
+    .guide[hidden]{display:none}
+    .grip{display:grid;place-items:center;width:1.5rem;cursor:grab;color:#ffffff88;font-size:1rem;letter-spacing:-.2em;border-radius:1rem 0 0 1rem}
+    .grip:hover{background:#ffffff14;color:white}.guide.moving .grip{cursor:grabbing}
+    .guide-item{display:flex;align-items:center;gap:.5rem;padding:.55rem .85rem;background:none;border:0;color:inherit;font:inherit;font-size:.82rem;line-height:1.3;text-align:left;cursor:pointer;border-left:1px solid #ffffff1a}
+    .guide-item:hover,.guide-item:focus-visible{background:#ffffff18;outline:none}
+    .guide-item[aria-pressed="true"]{background:#59b8ee;color:#06131d}.guide-item[aria-pressed="true"] svg{color:#06131d}
+    .guide-item>span{display:flex;flex-direction:column}.guide-item small{font-size:.72rem;opacity:.75}
+    .guide-item svg{width:1.9rem;height:1.9rem;color:#8ad6ff;flex:none}
     .guide .hand svg{animation:swipe 1.6s ease-in-out infinite}
-    @keyframes swipe{0%,100%{transform:translateX(18px) rotate(8deg)}50%{transform:translateX(-18px) rotate(-8deg)}}
-    @media(max-width:680px){:root{--ls:170px}.guide-box{gap:1rem;padding:.9rem 1.1rem;font-size:.85rem}.control.with-label span{display:none}}
+    .guide-close{background:none;border:0;border-left:1px solid #ffffff1a;color:#ffffffaa;font-size:1.05rem;padding:0 .6rem;cursor:pointer;border-radius:0 1rem 1rem 0}
+    .guide-close:hover{background:#ffffff18;color:white}
+    @keyframes swipe{0%,100%{transform:translateX(5px) rotate(6deg)}50%{transform:translateX(-5px) rotate(-6deg)}}
+    @media(max-width:680px){:root{--ls:170px}.guide{left:50%;translate:-50% 0;bottom:.6rem}.guide.placed{translate:none}.guide-item{padding:.45rem .6rem;font-size:.76rem}.guide-item small{display:none}.guide-item svg{width:1.5rem;height:1.5rem}.control.with-label span{display:none}}
     @media(max-width:680px){.sub,.hint,.desktop-only{display:none}.bar{padding:.5rem}.brand{font-size:.92rem}.control{height:2.3rem;min-width:2.3rem;padding:0 .65rem}.scroller{padding:.55rem 2.7rem}.arrow{width:2.25rem;height:3.5rem;border-radius:.75rem}.prev-btn{left:.2rem}.next-btn{right:.2rem}.status{padding:.45rem}.range{width:55vw}}
+    @media(max-width:430px){#zoomIn,#zoomOut{display:none}.bar{gap:.4rem}}
     @media(prefers-reduced-motion:reduce){:root{--dur:.01ms}}
   </style>
 </head>
@@ -99,7 +107,12 @@
       <div class="scroller" id="scroller">
         <div class="book" id="book"><div class="slot L empty" id="slotL"></div><div class="slot R empty" id="slotR"></div></div>
       </div>
-      <div class="guide" id="guide" hidden><div class="guide-box"><div class="guide-item hand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><div>밀어서 넘기기<br>확대하면 끌어서 살펴보기</div></div><div class="guide-item"><svg class="still" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><div>손바닥을 대면 크게 보기<br>두 번 눌러 확대</div></div></div></div>
+      <div class="guide" id="guide" role="toolbar" aria-label="손바닥 도구">
+        <span class="grip" id="grip" title="끌어서 옮기기" aria-hidden="true">⋮⋮</span>
+        <button class="guide-item hand" id="guideNext" title="다음 면으로"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><span id="guideNextText"><b>밀어서 넘기기</b><small>누르면 다음 면</small></span></button>
+        <button class="guide-item" id="guideLoupe" aria-pressed="false" title="손바닥 크게 보기 켜기/끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><span><b>손바닥 크게 보기</b><small>누르면 켜기/끄기</small></span></button>
+        <button class="guide-close" id="guideClose" aria-label="도구 상자 닫기" title="닫기">×</button>
+      </div>
       <div class="loading" id="loading"><span id="loadMsg">신문을 불러오는 중…</span></div>
       <button class="arrow prev-btn" id="prev" aria-label="이전 면">‹</button>
       <button class="arrow next-btn" id="next" aria-label="다음 면">›</button>
@@ -183,7 +196,7 @@
     const ended=leaf=>new Promise(r=>{leaf.addEventListener('animationend',e=>{if(e.target===leaf)r()});setTimeout(r,1600)});
     async function go(n){
       if(!ready||busy||n<0||n>=views.length||n===cur)return;
-      busy=true;loupe.hidden=true;hideGuide();
+      busy=true;loupe.hidden=true;
       const dir=n>cur?'next':'prev', A=views[cur], B=views[n];
       let leaf;
       if(mode==='spread'){
@@ -203,7 +216,7 @@
         fill(slotR,b,B[0]);
       }
       leaf.remove();book.classList.remove('turning');
-      cur=n;updateUI();prefetch();busy=false;
+      cur=n;updateUI();updateGuide();prefetch();busy=false;
       if(pendingLayout){pendingLayout=false;relayout()}
     }
     async function relayout(after){if(!ready)return;if(busy){pendingLayout=true;return}layout();after?.();await show()}
@@ -231,7 +244,6 @@
     const dist=()=>{const [a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
     const mid=()=>{const [a,b]=[...pts.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
     scroller.addEventListener('pointerdown',e=>{
-      hideGuide();
       if(e.target.closest('button'))return;
       pts.set(e.pointerId,{x:e.clientX,y:e.clientY});try{scroller.setPointerCapture(e.pointerId)}catch{}
       if(pts.size===2){drag=null;loupe.hidden=true;const m=mid(),r=book.getBoundingClientRect();
@@ -289,19 +301,32 @@
       if(!src.done)p.then(()=>{if(lastPt&&lastPt.x===e.clientX&&lastPt.y===e.clientY)moveLoupe(e)});
     }
     function setLoupe(on){
-      loupeOn=on;$('loupeBtn').setAttribute('aria-pressed',on);scroller.classList.toggle('loupe-on',on);
+      loupeOn=on;$('loupeBtn').setAttribute('aria-pressed',on);$('guideLoupe').setAttribute('aria-pressed',on);scroller.classList.toggle('loupe-on',on);
       if(!on){loupe.hidden=true}
     }
-    $('loupeBtn').onclick=()=>{hideGuide();setLoupe(!loupeOn)};
+    $('loupeBtn').onclick=()=>setLoupe(!loupeOn);
     scroller.addEventListener('pointermove',e=>{if(loupeOn&&!pinch&&(e.pointerType!=='touch'||pts.has(e.pointerId)))moveLoupe(e)});
     scroller.addEventListener('pointerleave',()=>{loupe.hidden=true});
     addEventListener('keydown',e=>{if(e.key==='m'||e.key==='M'||e.key==='ㅡ')setLoupe(!loupeOn);if(e.key==='Escape')setLoupe(false)});
 
-    // 처음 안내
-    let guideTimer;
-    function hideGuide(){const g=$('guide');if(g.hidden||g.classList.contains('hide'))return;g.classList.add('hide');setTimeout(()=>g.hidden=true,500);clearTimeout(guideTimer)}
-    function showGuide(){let seen=false;try{seen=localStorage.getItem('sangil-guide')==='1';localStorage.setItem('sangil-guide','1')}catch{}if(seen)return;$('guide').hidden=false;guideTimer=setTimeout(hideGuide,4500)}
-    let timer;new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(relayout,150)}).observe(scroller);
+    // 손바닥 도구 상자: 누르면 바로 동작, 손잡이를 끌어 옮김(위치 기억)
+    const guide=$('guide');
+    $('guideNext').onclick=()=>go(cur>=views.length-1?0:cur+1);
+    $('guideLoupe').onclick=()=>setLoupe(!loupeOn);
+    $('guideClose').onclick=()=>{guide.hidden=true;try{localStorage.setItem('sangil-palette-hidden','1')}catch{}};
+    function updateGuide(){$('guideNextText').innerHTML=cur>=views.length-1?'<b>처음으로</b><small>누르면 1면</small>':'<b>밀어서 넘기기</b><small>누르면 다음 면</small>'}
+    function placeGuide(x,y){const st=$('stage').getBoundingClientRect(),w=guide.offsetWidth,h=guide.offsetHeight;
+      x=Math.max(0,Math.min(st.width-w,x));y=Math.max(0,Math.min(st.height-h,y));
+      guide.classList.add('placed');guide.style.left=x+'px';guide.style.top=y+'px';guide.style.bottom='auto';return{x,y}}
+    let gm=null;
+    $('grip').addEventListener('pointerdown',e=>{const r=guide.getBoundingClientRect();gm={dx:e.clientX-r.left,dy:e.clientY-r.top};guide.classList.add('moving');$('grip').setPointerCapture(e.pointerId);e.preventDefault()});
+    $('grip').addEventListener('pointermove',e=>{if(!gm)return;const st=$('stage').getBoundingClientRect();gm.pos=placeGuide(e.clientX-st.left-gm.dx,e.clientY-st.top-gm.dy)});
+    $('grip').addEventListener('pointerup',()=>{if(gm?.pos){const st=$('stage').getBoundingClientRect();try{localStorage.setItem('sangil-palette',JSON.stringify({fx:gm.pos.x/st.width,fy:gm.pos.y/st.height}))}catch{}}gm=null;guide.classList.remove('moving')});
+    function showGuide(){
+      try{if(localStorage.getItem('sangil-palette-hidden')==='1')guide.hidden=true;const s=JSON.parse(localStorage.getItem('sangil-palette')||'null');
+        if(s){const st=$('stage').getBoundingClientRect();placeGuide(s.fx*st.width,s.fy*st.height)}}catch{}
+      updateGuide();
+    }
     try{
       const task=pdfjsLib.getDocument({url:'newspaper.pdf',cMapUrl:PDFJS+'/cmaps/',cMapPacked:true,standardFontDataUrl:PDFJS+'/standard_fonts/'});
       task.onProgress=({loaded,total})=>{if(total)$('loadMsg').textContent=`신문을 불러오는 중… ${Math.min(99,Math.round(loaded/total*100))}%`};
