@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#12395a">
+  <title>상일미디어고 학교신문</title>
+  <style>
+    :root{--navy:#12395a;--blue:#1d6a96;--paper:#fff;--ink:#f6fbff;--shadow:0 18px 55px #0008}
+    *{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:radial-gradient(circle at 50% 10%,#31566f,#101a25 65%);color:var(--ink);overflow:hidden}
+    button,a{font:inherit}.app{height:100%;display:grid;grid-template-rows:auto 1fr auto}.bar{display:flex;align-items:center;gap:.55rem;padding:.65rem max(.75rem,env(safe-area-inset-left));background:#0d2233e8;backdrop-filter:blur(12px);z-index:5;box-shadow:0 1px #ffffff1c}.brand{font-weight:800;letter-spacing:-.03em;margin-right:auto;white-space:nowrap}.sub{font-size:.78rem;opacity:.68;margin-left:.4rem}.control{border:1px solid #ffffff2c;background:#ffffff12;color:white;border-radius:999px;min-width:2.45rem;height:2.45rem;padding:0 .8rem;display:inline-grid;place-items:center;text-decoration:none;cursor:pointer}.control:hover,.control:focus-visible{background:#ffffff26;outline:2px solid #8ad6ff;outline-offset:2px}.stage{position:relative;min-height:0;display:grid;place-items:center;padding:1rem 4.5rem;perspective:1800px;touch-action:pan-y}.paper{position:relative;background:var(--paper);box-shadow:var(--shadow);max-width:100%;max-height:100%;transition:transform .42s cubic-bezier(.2,.75,.25,1),opacity .25s;transform-origin:center left;overflow:hidden}.paper.turn-next{transform:rotateY(-82deg) translateX(-5%);opacity:.15}.paper.turn-prev{transform-origin:center right;transform:rotateY(82deg) translateX(5%);opacity:.15}canvas{display:block;max-width:100%;max-height:100%}.loading{position:absolute;inset:0;display:grid;place-items:center;color:#243b4b;background:white;font-weight:700}.loading[hidden]{display:none}.arrow{position:absolute;top:50%;translate:0 -50%;width:3.2rem;height:4.2rem;border:1px solid #ffffff2a;border-radius:1rem;background:#06131db8;color:white;font-size:2rem;cursor:pointer}.arrow:hover,.arrow:focus-visible{background:#1d6a96}.prev{left:.65rem}.next{right:.65rem}.status{display:flex;align-items:center;justify-content:center;gap:.7rem;padding:.55rem;background:#0d2233e8;font-variant-numeric:tabular-nums}.range{width:min(44vw,420px);accent-color:#59b8ee}.hint{font-size:.76rem;opacity:.67}.error{max-width:38rem;padding:1.4rem;border-radius:1rem;background:#7f1d1d;color:white;line-height:1.55}
+    @media(max-width:680px){.sub,.hint,.desktop-only{display:none}.bar{padding:.5rem}.brand{font-size:.92rem}.control{height:2.3rem;min-width:2.3rem;padding:0 .65rem}.stage{padding:.55rem 2.7rem}.arrow{width:2.25rem;height:3.5rem;border-radius:.75rem}.prev{left:.2rem}.next{right:.2rem}.status{padding:.45rem}.range{width:55vw}}
+    @media(prefers-reduced-motion:reduce){.paper{transition:none}}
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="bar">
+      <div class="brand">상일미디어고 학교신문 <span class="sub">2026 · 8면</span></div>
+      <button class="control" id="zoomOut" aria-label="축소">−</button>
+      <span id="zoomLabel" class="desktop-only" aria-live="polite">100%</span>
+      <button class="control" id="zoomIn" aria-label="확대">＋</button>
+      <button class="control" id="fullscreen" aria-label="전체 화면">⛶</button>
+      <a class="control" href="newspaper.pdf" download aria-label="PDF 다운로드">↓ PDF</a>
+    </header>
+    <section class="stage" id="stage" aria-label="학교신문 전자책">
+      <button class="arrow prev" id="prev" aria-label="이전 면">‹</button>
+      <div class="paper" id="paper"><canvas id="page"></canvas><div class="loading" id="loading">신문을 불러오는 중…</div></div>
+      <button class="arrow next" id="next" aria-label="다음 면">›</button>
+    </section>
+    <footer class="status">
+      <span id="counter">1 / 8</span>
+      <input class="range" id="pager" type="range" min="1" max="8" value="1" aria-label="면 선택">
+      <span class="hint">← → 키 또는 화면을 밀어 넘기세요</span>
+    </footer>
+  </main>
+  <script type="module">
+    import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+    const $=id=>document.getElementById(id), canvas=$('page'), ctx=canvas.getContext('2d'), paper=$('paper'), stage=$('stage');
+    let pdf=null,current=1,zoom=1,renderTask=null,startX=0;
+    async function render(){
+      if(!pdf)return; $('loading').hidden=false;
+      if(renderTask)renderTask.cancel();
+      const p=await pdf.getPage(current), base=p.getViewport({scale:1});
+      const roomW=stage.clientWidth-16, roomH=stage.clientHeight-16;
+      const fit=Math.min(roomW/base.width,roomH/base.height), dpr=Math.min(devicePixelRatio||1,2);
+      const view=p.getViewport({scale:fit*zoom*dpr});
+      canvas.width=Math.floor(view.width);canvas.height=Math.floor(view.height);
+      canvas.style.width=(view.width/dpr)+'px';canvas.style.height=(view.height/dpr)+'px';
+      paper.style.width=canvas.style.width;paper.style.height=canvas.style.height;
+      try{renderTask=p.render({canvasContext:ctx,viewport:view});await renderTask.promise}catch(e){if(e?.name!=='RenderingCancelledException')throw e}
+      $('loading').hidden=true;$('counter').textContent=`${current} / ${pdf.numPages}`;$('pager').value=current;
+      $('prev').disabled=current===1;$('next').disabled=current===pdf.numPages;
+    }
+    async function go(n,dir){if(!pdf||n<1||n>pdf.numPages||n===current)return;paper.classList.add(dir==='prev'?'turn-prev':'turn-next');await new Promise(r=>setTimeout(r,180));current=n;await render();paper.classList.remove('turn-prev','turn-next')}
+    $('prev').onclick=()=>go(current-1,'prev');$('next').onclick=()=>go(current+1,'next');
+    $('pager').oninput=e=>go(+e.target.value,+e.target.value<current?'prev':'next');
+    $('zoomIn').onclick=()=>{zoom=Math.min(2.2,zoom+.15);$('zoomLabel').textContent=Math.round(zoom*100)+'%';render()};
+    $('zoomOut').onclick=()=>{zoom=Math.max(.7,zoom-.15);$('zoomLabel').textContent=Math.round(zoom*100)+'%';render()};
+    $('fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+    addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='PageUp')go(current-1,'prev');if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' ')go(current+1,'next')});
+    stage.addEventListener('pointerdown',e=>startX=e.clientX);stage.addEventListener('pointerup',e=>{const dx=e.clientX-startX;if(Math.abs(dx)>45)go(current+(dx<0?1:-1),dx<0?'next':'prev')});
+    let timer;new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(render,120)}).observe(stage);
+    try{pdf=await pdfjsLib.getDocument('newspaper.pdf').promise;$('pager').max=pdf.numPages;await render()}catch(e){$('loading').hidden=true;paper.innerHTML='<div class="error"><b>전자책을 불러오지 못했습니다.</b><br>이 폴더를 웹 서버에 게시한 뒤 접속해 주세요. 파일을 직접 더블클릭한 경우에는 PDF 보안 정책 때문에 표시되지 않을 수 있습니다.</div>';console.error(e)}
+  </script>
+</body>
+</html>
