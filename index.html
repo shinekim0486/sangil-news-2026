@@ -25,52 +25,78 @@
     </header>
     <section class="stage" id="stage" aria-label="학교신문 전자책">
       <button class="arrow prev" id="prev" aria-label="이전 면">‹</button>
-      <div class="paper" id="paper"><canvas id="page"></canvas><div class="loading" id="loading">신문을 불러오는 중…</div></div>
+      <div class="paper" id="paper"><canvas id="page"></canvas><div class="loading" id="loading"><span id="loadMsg">신문을 불러오는 중…</span></div></div>
       <button class="arrow next" id="next" aria-label="다음 면">›</button>
     </section>
     <footer class="status">
-      <span id="counter">1 / 8</span>
-      <input class="range" id="pager" type="range" min="1" max="8" value="1" aria-label="면 선택">
+      <span id="counter">– / 8면</span>
+      <input class="range" id="pager" type="range" min="1" max="5" value="1" aria-label="면 선택">
       <span class="hint">← → 키 또는 화면을 밀어 넘기세요</span>
     </footer>
   </main>
   <script type="module">
+    const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38';
     import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
-    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+    pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'/build/pdf.worker.min.mjs';
     const $=id=>document.getElementById(id), canvas=$('page'), ctx=canvas.getContext('2d'), paper=$('paper'), stage=$('stage');
-    let pdf=null,current=1,zoom=1,renderTask=null,startX=0;
+    const TOTAL=8;
+    // PDF 한 쪽 = 인쇄용 펼침면. 1쪽 [8면|1면], 2쪽 [2|3], 3쪽 [4|5], 4쪽 [6|7]
+    // 면 번호 → {PDF 쪽, 왼쪽/오른쪽 절반}
+    const FACE={1:[1,'R'],2:[2,'L'],3:[2,'R'],4:[3,'L'],5:[3,'R'],6:[4,'L'],7:[4,'R'],8:[1,'L']};
+    // 넓은 화면: 1면 단독(표지) → 2–3 → 4–5 → 6–7 → 8면 단독(뒷표지)
+    const SPREAD=[{faces:[1],page:1,part:'R'},{faces:[2,3],page:2,part:'all'},{faces:[4,5],page:3,part:'all'},{faces:[6,7],page:4,part:'all'},{faces:[8],page:1,part:'L'}];
+    // 좁은(세로) 화면: 1면부터 8면까지 한 면씩
+    const SINGLE=Array.from({length:TOTAL},(_,i)=>({faces:[i+1],page:FACE[i+1][0],part:FACE[i+1][1]}));
+    let pdf=null,views=SPREAD,current=0,zoom=1,renderTask=null,startX=0,ready=false;
+    const label=v=>v.faces.length>1?`${v.faces[0]}–${v.faces[1]}면`:`${v.faces[0]}면`;
+    function pickViews(){
+      const w=stage.clientWidth,h=stage.clientHeight;
+      const face=views[current]?.faces[0]??1;
+      views=(w/h>1.05)?SPREAD:SINGLE;
+      current=Math.max(0,views.findIndex(v=>v.faces.includes(face)));
+      $('pager').max=views.length;
+    }
     async function render(){
-      if(!pdf)return; $('loading').hidden=false;
-      if(renderTask)renderTask.cancel();
-      const p=await pdf.getPage(current), base=p.getViewport({scale:1});
-      const roomW=stage.clientWidth-16, roomH=stage.clientHeight-16;
-      const fit=Math.min(roomW/base.width,roomH/base.height), dpr=Math.min(devicePixelRatio||1,2);
-      const view=p.getViewport({scale:fit*zoom*dpr});
-      canvas.width=Math.floor(view.width);canvas.height=Math.floor(view.height);
-      canvas.style.width=(view.width/dpr)+'px';canvas.style.height=(view.height/dpr)+'px';
+      if(!pdf)return;
+      if(renderTask){renderTask.cancel();renderTask=null}
+      const v=views[current], p=await pdf.getPage(v.page), base=p.getViewport({scale:1});
+      const half=v.part!=='all', w=half?base.width/2:base.width;
+      const cs=getComputedStyle(stage), roomW=stage.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight), roomH=stage.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+      const fit=Math.min(roomW/w,roomH/base.height), dpr=Math.min(devicePixelRatio||1,2), scale=fit*zoom*dpr;
+      const view=p.getViewport({scale,offsetX:v.part==='R'?-(base.width/2)*scale:0});
+      const off=document.createElement('canvas');off.width=Math.floor(w*scale);off.height=Math.floor(base.height*scale);
+      const task=p.render({canvasContext:off.getContext('2d'),viewport:view});renderTask=task;
+      try{await task.promise}catch(e){if(e?.name==='RenderingCancelledException')return;throw e}
+      // 그리기가 끝난 뒤 한 번에 교체해 넘길 때 흰 화면이 번쩍이지 않게 함
+      canvas.width=off.width;canvas.height=off.height;ctx.drawImage(off,0,0);
+      canvas.style.width=(off.width/dpr)+'px';canvas.style.height=(off.height/dpr)+'px';
       paper.style.width=canvas.style.width;paper.style.height=canvas.style.height;
-      try{renderTask=p.render({canvasContext:ctx,viewport:view});await renderTask.promise}catch(e){if(e?.name!=='RenderingCancelledException')throw e}
-      $('loading').hidden=true;$('counter').textContent=`${current} / ${pdf.numPages}`;$('pager').value=current;
-      $('prev').disabled=current===1;$('next').disabled=current===pdf.numPages;
+      $('loading').hidden=true;
+      $('counter').textContent=`${label(v)} / ${TOTAL}면`;$('pager').value=current+1;
+      $('prev').disabled=current===0;$('next').disabled=current===views.length-1;
     }
     async function go(n,dir){
-      if(!pdf||n<1||n>pdf.numPages||n===current||stage.querySelector('.flip-page'))return;
+      if(!ready||n<0||n>=views.length||n===current||stage.querySelector('.flip-page'))return;
       const flip=document.createElement('canvas'), flipCtx=flip.getContext('2d');
       flip.width=canvas.width;flip.height=canvas.height;flip.style.width=canvas.style.width;flip.style.height=canvas.style.height;
       flipCtx.drawImage(canvas,0,0);flip.className=`flip-page ${dir==='prev'?'flip-prev':'flip-next'}`;
       flip.style.left=paper.offsetLeft+'px';flip.style.top=paper.offsetTop+'px';stage.appendChild(flip);
-      current=n;await render();
-      await new Promise(resolve=>flip.addEventListener('animationend',resolve,{once:true}));flip.remove();
+      current=n;const done=new Promise(r=>{flip.addEventListener('animationend',r,{once:true});setTimeout(r,1200)});
+      await render();await done;flip.remove();
     }
     $('prev').onclick=()=>go(current-1,'prev');$('next').onclick=()=>go(current+1,'next');
-    $('pager').oninput=e=>go(+e.target.value,+e.target.value<current?'prev':'next');
+    $('pager').oninput=e=>go(+e.target.value-1,+e.target.value-1<current?'prev':'next');
     $('zoomIn').onclick=()=>{zoom=Math.min(2.2,zoom+.15);$('zoomLabel').textContent=Math.round(zoom*100)+'%';render()};
     $('zoomOut').onclick=()=>{zoom=Math.max(.7,zoom-.15);$('zoomLabel').textContent=Math.round(zoom*100)+'%';render()};
     $('fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
     addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='PageUp')go(current-1,'prev');if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' ')go(current+1,'next')});
     stage.addEventListener('pointerdown',e=>startX=e.clientX);stage.addEventListener('pointerup',e=>{const dx=e.clientX-startX;if(Math.abs(dx)>45)go(current+(dx<0?1:-1),dx<0?'next':'prev')});
-    let timer;new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(render,120)}).observe(stage);
-    try{pdf=await pdfjsLib.getDocument('newspaper.pdf').promise;$('pager').max=pdf.numPages;await render()}catch(e){$('loading').hidden=true;paper.innerHTML='<div class="error"><b>전자책을 불러오지 못했습니다.</b><br>이 폴더를 웹 서버에 게시한 뒤 접속해 주세요. 파일을 직접 더블클릭한 경우에는 PDF 보안 정책 때문에 표시되지 않을 수 있습니다.</div>';console.error(e)}
+    let timer;new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(()=>{if(ready){pickViews();render()}},120)}).observe(stage);
+    try{
+      const task=pdfjsLib.getDocument({url:'newspaper.pdf',cMapUrl:PDFJS+'/cmaps/',cMapPacked:true,standardFontDataUrl:PDFJS+'/standard_fonts/'});
+      task.onProgress=({loaded,total})=>{if(total)$('loadMsg').textContent=`신문을 불러오는 중… ${Math.min(99,Math.round(loaded/total*100))}%`};
+      pdf=await task.promise;ready=true;pickViews();await render();
+    }catch(e){$('loading').hidden=true;paper.innerHTML='<div class="error"><b>전자책을 불러오지 못했습니다.</b><br>이 폴더를 웹 서버에 게시한 뒤 접속해 주세요. 파일을 직접 더블클릭한 경우에는 PDF 보안 정책 때문에 표시되지 않을 수 있습니다.</div>';console.error(e)}
   </script>
 </body>
 </html>
