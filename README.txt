@@ -20,7 +20,7 @@ newspaper.pdf    원본 신문 PDF
 <iframe src="https://게시주소/index.html" width="100%" height="850" style="border:0" allow="fullscreen"></iframe>
 
 [기능]
-- 이전/다음 면 넘김 (넓은 화면: 1면 → 2–3면 → 4–5면 → 6–7면 → 8면 / 세로 화면: 1면씩)
+- 이전/다음 면 넘김: 넓은 화면은 책처럼 가운데 접는 선을 따라 반쪽 면이 넘어감(1면 → 2–3 → 4–5 → 6–7 → 8면), 세로 화면은 한 면씩
 - 불러오기 진행률(%) 표시
 - 모바일 스와이프
 - 키보드 방향키 및 Page Up/Down

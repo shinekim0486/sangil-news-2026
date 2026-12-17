@@ -6,11 +6,65 @@
   <meta name="theme-color" content="#12395a">
   <title>상일미디어고 학교신문</title>
   <style>
-    :root{--navy:#12395a;--blue:#1d6a96;--paper:#fff;--ink:#f6fbff;--shadow:0 18px 55px #0008}
-    *{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:radial-gradient(circle at 50% 10%,#31566f,#101a25 65%);color:var(--ink);overflow:hidden}
-    button,a{font:inherit}.app{height:100%;display:grid;grid-template-rows:auto 1fr auto}.bar{display:flex;align-items:center;gap:.55rem;padding:.65rem max(.75rem,env(safe-area-inset-left));background:#0d2233e8;backdrop-filter:blur(12px);z-index:5;box-shadow:0 1px #ffffff1c}.brand{font-weight:800;letter-spacing:-.03em;margin-right:auto;white-space:nowrap}.sub{font-size:.78rem;opacity:.68;margin-left:.4rem}.control{border:1px solid #ffffff2c;background:#ffffff12;color:white;border-radius:999px;min-width:2.45rem;height:2.45rem;padding:0 .8rem;display:inline-grid;place-items:center;text-decoration:none;cursor:pointer}.control:hover,.control:focus-visible{background:#ffffff26;outline:2px solid #8ad6ff;outline-offset:2px}.stage{position:relative;min-height:0;display:grid;place-items:center;padding:1rem 4.5rem;perspective:2200px;touch-action:pan-y}.paper{position:relative;background:var(--paper);box-shadow:var(--shadow);max-width:100%;max-height:100%;overflow:hidden;transform-style:preserve-3d}.paper::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 24px #14293b20}.flip-page{position:absolute;z-index:4;display:block;max-width:100%;max-height:100%;background:white;box-shadow:0 18px 55px #0009;backface-visibility:hidden;transform-style:preserve-3d;will-change:transform,filter;pointer-events:none}.flip-page::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 0 55%,#0000 70%,#0007 100%);opacity:0;animation:pageShade .78s ease-in-out}.flip-next{transform-origin:left center;animation:flipNext .78s cubic-bezier(.42,0,.18,1) forwards}.flip-prev{transform-origin:right center;animation:flipPrev .78s cubic-bezier(.42,0,.18,1) forwards}@keyframes flipNext{0%{transform:rotateY(0) translateZ(2px);filter:brightness(1)}45%{filter:brightness(.78)}100%{transform:rotateY(-178deg) translateZ(2px);filter:brightness(.58)}}@keyframes flipPrev{0%{transform:rotateY(0) translateZ(2px);filter:brightness(1)}45%{filter:brightness(.78)}100%{transform:rotateY(178deg) translateZ(2px);filter:brightness(.58)}}@keyframes pageShade{0%,100%{opacity:0}48%{opacity:.8}}canvas{display:block;max-width:100%;max-height:100%}.loading{position:absolute;inset:0;display:grid;place-items:center;color:#243b4b;background:white;font-weight:700}.loading[hidden]{display:none}.arrow{position:absolute;top:50%;translate:0 -50%;width:3.2rem;height:4.2rem;border:1px solid #ffffff2a;border-radius:1rem;background:#06131db8;color:white;font-size:2rem;cursor:pointer}.arrow:hover,.arrow:focus-visible{background:#1d6a96}.prev{left:.65rem}.next{right:.65rem}.status{display:flex;align-items:center;justify-content:center;gap:.7rem;padding:.55rem;background:#0d2233e8;font-variant-numeric:tabular-nums}.range{width:min(44vw,420px);accent-color:#59b8ee}.hint{font-size:.76rem;opacity:.67}.error{max-width:38rem;padding:1.4rem;border-radius:1rem;background:#7f1d1d;color:white;line-height:1.55}
-    @media(max-width:680px){.sub,.hint,.desktop-only{display:none}.bar{padding:.5rem}.brand{font-size:.92rem}.control{height:2.3rem;min-width:2.3rem;padding:0 .65rem}.stage{padding:.55rem 2.7rem}.arrow{width:2.25rem;height:3.5rem;border-radius:.75rem}.prev{left:.2rem}.next{right:.2rem}.status{padding:.45rem}.range{width:55vw}}
-    @media(prefers-reduced-motion:reduce){.flip-page{animation-duration:.01ms}}
+    :root{--ink:#f6fbff;--dur:.85s;--ease:cubic-bezier(.45,.05,.25,1)}
+    *{box-sizing:border-box}html,body{height:100%;margin:0}
+    body{font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;background:radial-gradient(circle at 50% 10%,#31566f,#101a25 65%);color:var(--ink);overflow:hidden}
+    button,a{font:inherit}
+    .app{height:100%;display:grid;grid-template-rows:auto 1fr auto}
+    .bar{display:flex;align-items:center;gap:.55rem;padding:.65rem max(.75rem,env(safe-area-inset-left));background:#0d2233e8;backdrop-filter:blur(12px);z-index:5;box-shadow:0 1px #ffffff1c}
+    .brand{font-weight:800;letter-spacing:-.03em;margin-right:auto;white-space:nowrap}.sub{font-size:.78rem;opacity:.68;margin-left:.4rem}
+    .control{border:1px solid #ffffff2c;background:#ffffff12;color:white;border-radius:999px;min-width:2.45rem;height:2.45rem;padding:0 .8rem;display:inline-grid;place-items:center;text-decoration:none;cursor:pointer}
+    .control:hover,.control:focus-visible{background:#ffffff26;outline:2px solid #8ad6ff;outline-offset:2px}
+
+    .stage{position:relative;min-height:0}
+    .scroller{position:absolute;inset:0;overflow:auto;display:flex;padding:1rem 4.5rem;touch-action:pan-y;overscroll-behavior:contain}
+    .scroller.zoomed{touch-action:auto}
+    .book{position:relative;margin:auto;flex:none;perspective:2600px;transition:transform var(--dur) var(--ease)}
+    .slot{position:absolute;top:0;width:var(--pw);height:var(--ph);background:white;box-shadow:0 18px 50px #0008}
+    .slot.L{left:0}.slot.R{left:var(--pw)}
+    .slot.empty{background:none;box-shadow:none}
+    .slot canvas,.face canvas{display:block;width:100%;height:100%}
+    /* 가운데 접힌 자국(제본선) 그림자 */
+    .slot.L:not(.empty)::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 88%,#0000000d 95%,#00000030)}
+    .slot.R:not(.empty)::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(270deg,transparent 88%,#0000000d 95%,#00000030)}
+    .book.single .slot.L{display:none}.book.single .slot.R{left:0}
+    .book.single .slot.R::after{display:none}
+
+    /* 넘어가는 반쪽 면 */
+    .leaf{position:absolute;top:0;width:var(--pw);height:var(--ph);transform-style:preserve-3d;z-index:3;pointer-events:none}
+    .leaf.next{left:var(--pw);transform-origin:left center;animation:turnNext var(--dur) var(--ease) forwards}
+    .leaf.prev{left:0;transform-origin:right center;animation:turnPrev var(--dur) var(--ease) forwards}
+    .book.single .leaf{left:0;transform-origin:left center}
+    .book.single .leaf.prev{animation:turnBackSingle var(--dur) var(--ease) forwards}
+    .face{position:absolute;inset:0;background:white;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;box-shadow:0 10px 40px #0006}
+    .face.back{transform:rotateY(180deg)}
+    .face.blank{background:linear-gradient(90deg,#e9eef2,#fff)}
+    .face::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0}
+    .next .front::after{background:linear-gradient(90deg,#0006,transparent 45%,#fff3 70%,transparent);animation:shadeOut var(--dur) var(--ease)}
+    .next .back::after{background:linear-gradient(270deg,#0006,transparent 45%);animation:shadeIn var(--dur) var(--ease)}
+    .prev .front::after{background:linear-gradient(270deg,#0006,transparent 45%,#fff3 70%,transparent);animation:shadeOut var(--dur) var(--ease)}
+    .prev .back::after{background:linear-gradient(90deg,#0006,transparent 45%);animation:shadeIn var(--dur) var(--ease)}
+    .book.single .prev .front::after{background:linear-gradient(90deg,#0006,transparent 45%);animation:shadeIn var(--dur) var(--ease)}
+    @keyframes turnNext{from{transform:rotateY(0)}to{transform:rotateY(-180deg)}}
+    @keyframes turnPrev{from{transform:rotateY(0)}to{transform:rotateY(180deg)}}
+    @keyframes turnBackSingle{from{transform:rotateY(-180deg)}to{transform:rotateY(0)}}
+    @keyframes shadeOut{0%{opacity:0}100%{opacity:1}}
+    @keyframes shadeIn{0%{opacity:1}100%{opacity:0}}
+    /* 넘기는 동안 아래 면이 살짝 어두워짐 */
+    .book.turning .slot:not(.empty)::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;animation:under var(--dur) var(--ease)}
+    @keyframes under{0%,100%{background:#0000}50%{background:#00000022}}
+
+    .loading{position:absolute;inset:0;display:grid;place-items:center;z-index:4;font-weight:700}
+    .loading span{background:white;color:#243b4b;padding:1rem 1.4rem;border-radius:.8rem;box-shadow:0 10px 40px #0007}
+    .loading[hidden]{display:none}
+    .arrow{position:absolute;z-index:4;top:50%;translate:0 -50%;width:3.2rem;height:4.2rem;border:1px solid #ffffff2a;border-radius:1rem;background:#06131db8;color:white;font-size:2rem;cursor:pointer}
+    .arrow:hover,.arrow:focus-visible{background:#1d6a96}.arrow:disabled{opacity:.35;cursor:default}
+    .prev-btn{left:.65rem}.next-btn{right:.65rem}
+    .status{display:flex;align-items:center;justify-content:center;gap:.7rem;padding:.55rem;background:#0d2233e8;font-variant-numeric:tabular-nums}
+    .range{width:min(44vw,420px);accent-color:#59b8ee}.hint{font-size:.76rem;opacity:.67}
+    .error{max-width:38rem;margin:auto;padding:1.4rem;border-radius:1rem;background:#7f1d1d;color:white;line-height:1.55}
+    @media(max-width:680px){.sub,.hint,.desktop-only{display:none}.bar{padding:.5rem}.brand{font-size:.92rem}.control{height:2.3rem;min-width:2.3rem;padding:0 .65rem}.scroller{padding:.55rem 2.7rem}.arrow{width:2.25rem;height:3.5rem;border-radius:.75rem}.prev-btn{left:.2rem}.next-btn{right:.2rem}.status{padding:.45rem}.range{width:55vw}}
+    @media(prefers-reduced-motion:reduce){:root{--dur:.01ms}}
   </style>
 </head>
 <body>
@@ -24,9 +78,12 @@
       <a class="control" href="newspaper.pdf" download aria-label="PDF 다운로드">↓ PDF</a>
     </header>
     <section class="stage" id="stage" aria-label="학교신문 전자책">
-      <button class="arrow prev" id="prev" aria-label="이전 면">‹</button>
-      <div class="paper" id="paper"><canvas id="page"></canvas><div class="loading" id="loading"><span id="loadMsg">신문을 불러오는 중…</span></div></div>
-      <button class="arrow next" id="next" aria-label="다음 면">›</button>
+      <div class="scroller" id="scroller">
+        <div class="book" id="book"><div class="slot L empty" id="slotL"></div><div class="slot R empty" id="slotR"></div></div>
+      </div>
+      <div class="loading" id="loading"><span id="loadMsg">신문을 불러오는 중…</span></div>
+      <button class="arrow prev-btn" id="prev" aria-label="이전 면">‹</button>
+      <button class="arrow next-btn" id="next" aria-label="다음 면">›</button>
     </section>
     <footer class="status">
       <span id="counter">– / 8면</span>
@@ -35,68 +92,117 @@
     </footer>
   </main>
   <script type="module">
-    const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38';
     import * as pdfjsLib from 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
+    const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38';
     pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'/build/pdf.worker.min.mjs';
-    const $=id=>document.getElementById(id), canvas=$('page'), ctx=canvas.getContext('2d'), paper=$('paper'), stage=$('stage');
+    const $=id=>document.getElementById(id), book=$('book'), scroller=$('scroller'), slotL=$('slotL'), slotR=$('slotR');
     const TOTAL=8;
     // PDF 한 쪽 = 인쇄용 펼침면. 1쪽 [8면|1면], 2쪽 [2|3], 3쪽 [4|5], 4쪽 [6|7]
-    // 면 번호 → {PDF 쪽, 왼쪽/오른쪽 절반}
     const FACE={1:[1,'R'],2:[2,'L'],3:[2,'R'],4:[3,'L'],5:[3,'R'],6:[4,'L'],7:[4,'R'],8:[1,'L']};
-    // 넓은 화면: 1면 단독(표지) → 2–3 → 4–5 → 6–7 → 8면 단독(뒷표지)
-    const SPREAD=[{faces:[1],page:1,part:'R'},{faces:[2,3],page:2,part:'all'},{faces:[4,5],page:3,part:'all'},{faces:[6,7],page:4,part:'all'},{faces:[8],page:1,part:'L'}];
-    // 좁은(세로) 화면: 1면부터 8면까지 한 면씩
-    const SINGLE=Array.from({length:TOTAL},(_,i)=>({faces:[i+1],page:FACE[i+1][0],part:FACE[i+1][1]}));
-    let pdf=null,views=SPREAD,current=0,zoom=1,renderTask=null,startX=0,ready=false;
-    const label=v=>v.faces.length>1?`${v.faces[0]}–${v.faces[1]}면`:`${v.faces[0]}면`;
-    function pickViews(){
-      const w=stage.clientWidth,h=stage.clientHeight;
-      const face=views[current]?.faces[0]??1;
-      views=(w/h>1.05)?SPREAD:SINGLE;
-      current=Math.max(0,views.findIndex(v=>v.faces.includes(face)));
+    // 넓은 화면: 책처럼 [왼쪽, 오른쪽]. 0 = 빈 자리(앞표지·뒷표지)
+    const SPREAD=[[0,1],[2,3],[4,5],[6,7],[8,0]];
+    // 좁은 화면: 한 면씩
+    const SINGLE=Array.from({length:TOTAL},(_,i)=>[i+1]);
+    let pdf=null,views=SPREAD,mode='spread',cur=0,zoom=1,busy=false,ready=false,pendingLayout=false;
+    let halfPt=0,hPt=0,pageW=0,renderScale=1,cache=new Map();
+    const faces=v=>v.filter(Boolean);
+    const label=v=>faces(v).join('–')+'면';
+
+    function face(n){
+      if(!n)return Promise.resolve(null);
+      const key=n+'@'+renderScale.toFixed(3);
+      if(!cache.has(key))cache.set(key,(async()=>{
+        const [pg,side]=FACE[n], page=await pdf.getPage(pg), s=renderScale;
+        const vp=page.getViewport({scale:s,offsetX:side==='R'?-halfPt*s:0});
+        const c=document.createElement('canvas');c.width=Math.floor(halfPt*s);c.height=Math.floor(hPt*s);
+        await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;return c;
+      })());
+      return cache.get(key);
+    }
+    function copy(src){const c=document.createElement('canvas');c.width=src.width;c.height=src.height;c.getContext('2d').drawImage(src,0,0);return c}
+    function fill(el,src){el.replaceChildren();el.classList.toggle('empty',!src);if(src)el.appendChild(copy(src))}
+    function shiftFor(v){ // 앞표지·뒷표지만 있을 때 책을 가운데로
+      if(mode!=='spread')return 0;
+      if(!v[0])return -pageW/2; if(!v[1])return pageW/2; return 0;
+    }
+    function layout(){
+      const cs=getComputedStyle(scroller);
+      const roomW=scroller.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+      const roomH=scroller.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+      const first=faces(views[cur]||[1])[0];
+      mode=roomW/roomH>1.05?'spread':'single';views=mode==='spread'?SPREAD:SINGLE;
+      cur=Math.max(0,views.findIndex(v=>v.includes(first)));
+      const cols=mode==='spread'?2:1, fit=Math.min(roomW/(halfPt*cols),roomH/hPt), css=fit*zoom;
+      const newScale=css*Math.min(devicePixelRatio||1,2);
+      if(Math.abs(newScale-renderScale)>1e-3){renderScale=newScale;cache.clear()}
+      pageW=halfPt*css;
+      book.style.setProperty('--pw',pageW+'px');book.style.setProperty('--ph',hPt*css+'px');
+      book.style.width=cols*pageW+'px';book.style.height=hPt*css+'px';
+      book.classList.toggle('single',mode==='single');
+      scroller.classList.toggle('zoomed',zoom>1);
       $('pager').max=views.length;
     }
-    async function render(){
-      if(!pdf)return;
-      if(renderTask){renderTask.cancel();renderTask=null}
-      const v=views[current], p=await pdf.getPage(v.page), base=p.getViewport({scale:1});
-      const half=v.part!=='all', w=half?base.width/2:base.width;
-      const cs=getComputedStyle(stage), roomW=stage.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight), roomH=stage.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
-      const fit=Math.min(roomW/w,roomH/base.height), dpr=Math.min(devicePixelRatio||1,2), scale=fit*zoom*dpr;
-      const view=p.getViewport({scale,offsetX:v.part==='R'?-(base.width/2)*scale:0});
-      const off=document.createElement('canvas');off.width=Math.floor(w*scale);off.height=Math.floor(base.height*scale);
-      const task=p.render({canvasContext:off.getContext('2d'),viewport:view});renderTask=task;
-      try{await task.promise}catch(e){if(e?.name==='RenderingCancelledException')return;throw e}
-      // 그리기가 끝난 뒤 한 번에 교체해 넘길 때 흰 화면이 번쩍이지 않게 함
-      canvas.width=off.width;canvas.height=off.height;ctx.drawImage(off,0,0);
-      canvas.style.width=(off.width/dpr)+'px';canvas.style.height=(off.height/dpr)+'px';
-      paper.style.width=canvas.style.width;paper.style.height=canvas.style.height;
-      $('loading').hidden=true;
-      $('counter').textContent=`${label(v)} / ${TOTAL}면`;$('pager').value=current+1;
-      $('prev').disabled=current===0;$('next').disabled=current===views.length-1;
+    function updateUI(){
+      $('counter').textContent=`${label(views[cur])} / ${TOTAL}면`;$('pager').value=cur+1;
+      $('prev').disabled=cur===0;$('next').disabled=cur===views.length-1;
     }
-    async function go(n,dir){
-      if(!ready||n<0||n>=views.length||n===current||stage.querySelector('.flip-page'))return;
-      const flip=document.createElement('canvas'), flipCtx=flip.getContext('2d');
-      flip.width=canvas.width;flip.height=canvas.height;flip.style.width=canvas.style.width;flip.style.height=canvas.style.height;
-      flipCtx.drawImage(canvas,0,0);flip.className=`flip-page ${dir==='prev'?'flip-prev':'flip-next'}`;
-      flip.style.left=paper.offsetLeft+'px';flip.style.top=paper.offsetTop+'px';stage.appendChild(flip);
-      current=n;const done=new Promise(r=>{flip.addEventListener('animationend',r,{once:true});setTimeout(r,1200)});
-      await render();await done;flip.remove();
+    function prefetch(){for(const i of [cur-1,cur+1])if(views[i])views[i].forEach(n=>face(n))}
+    async function show(){
+      const v=views[cur];
+      if(mode==='spread'){const [l,r]=await Promise.all(v.map(face));fill(slotL,l);fill(slotR,r)}
+      else{fill(slotR,await face(v[0]))}
+      book.style.transition='none';book.style.transform=`translateX(${shiftFor(v)}px)`;book.offsetWidth;book.style.transition='';
+      updateUI();prefetch();
     }
-    $('prev').onclick=()=>go(current-1,'prev');$('next').onclick=()=>go(current+1,'next');
-    $('pager').oninput=e=>go(+e.target.value-1,+e.target.value-1<current?'prev':'next');
-    $('zoomIn').onclick=()=>{zoom=Math.min(2.2,zoom+.15);$('zoomLabel').textContent=Math.round(zoom*100)+'%';render()};
-    $('zoomOut').onclick=()=>{zoom=Math.max(.7,zoom-.15);$('zoomLabel').textContent=Math.round(zoom*100)+'%';render()};
+    function makeLeaf(dir,front,back){
+      const leaf=document.createElement('div');leaf.className='leaf '+dir;
+      const f=document.createElement('div');f.className='face front';if(front)f.appendChild(copy(front));else f.classList.add('blank');
+      const b=document.createElement('div');b.className='face back';if(back)b.appendChild(copy(back));else b.classList.add('blank');
+      leaf.append(f,b);return leaf;
+    }
+    const ended=leaf=>new Promise(r=>{leaf.addEventListener('animationend',e=>{if(e.target===leaf)r()});setTimeout(r,1600)});
+    async function go(n){
+      if(!ready||busy||n<0||n>=views.length||n===cur)return;
+      busy=true;
+      const dir=n>cur?'next':'prev', A=views[cur], B=views[n];
+      let leaf;
+      if(mode==='spread'){
+        const [aL,aR,bL,bR]=await Promise.all([A[0],A[1],B[0],B[1]].map(face));
+        if(dir==='next'){fill(slotR,bR);leaf=makeLeaf('next',aR,bL)}   // 오른쪽 반 면이 가운데 접는 선을 따라 왼쪽으로 넘어감
+        else{fill(slotL,bL);leaf=makeLeaf('prev',aL,bR)}               // 왼쪽 반 면이 오른쪽으로 되넘어감
+        book.appendChild(leaf);book.classList.add('turning');
+        book.style.transform=`translateX(${shiftFor(B)}px)`;
+        await ended(leaf);
+        if(dir==='next')fill(slotL,bL);else fill(slotR,bR);
+      }else{
+        const [a,b]=await Promise.all([face(A[0]),face(B[0])]);
+        if(dir==='next'){fill(slotR,b);leaf=makeLeaf('next',a,null)}   // 현재 면이 왼쪽 모서리를 축으로 넘어감
+        else{leaf=makeLeaf('prev',b,null)}                               // 앞 면이 되넘어와 덮음
+        book.appendChild(leaf);book.classList.add('turning');
+        await ended(leaf);
+        fill(slotR,b);
+      }
+      leaf.remove();book.classList.remove('turning');
+      cur=n;updateUI();prefetch();busy=false;
+      if(pendingLayout){pendingLayout=false;relayout()}
+    }
+    async function relayout(){if(!ready)return;if(busy){pendingLayout=true;return}layout();await show()}
+    $('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+    $('pager').onchange=e=>go(+e.target.value-1);
+    const setZoom=z=>{zoom=Math.round(Math.min(2.2,Math.max(.7,z))*100)/100;$('zoomLabel').textContent=Math.round(zoom*100)+'%';relayout()};
+    $('zoomIn').onclick=()=>setZoom(zoom+.15);$('zoomOut').onclick=()=>setZoom(zoom-.15);
     $('fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
-    addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='PageUp')go(current-1,'prev');if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' ')go(current+1,'next')});
-    stage.addEventListener('pointerdown',e=>startX=e.clientX);stage.addEventListener('pointerup',e=>{const dx=e.clientX-startX;if(Math.abs(dx)>45)go(current+(dx<0?1:-1),dx<0?'next':'prev')});
-    let timer;new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(()=>{if(ready){pickViews();render()}},120)}).observe(stage);
+    addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='PageUp')go(cur-1);if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '){e.preventDefault();go(cur+1)}});
+    let startX=0;scroller.addEventListener('pointerdown',e=>startX=e.clientX);
+    scroller.addEventListener('pointerup',e=>{if(zoom>1)return;const dx=e.clientX-startX;if(Math.abs(dx)>45)go(cur+(dx<0?1:-1))});
+    let timer;new ResizeObserver(()=>{clearTimeout(timer);timer=setTimeout(relayout,150)}).observe(scroller);
     try{
       const task=pdfjsLib.getDocument({url:'newspaper.pdf',cMapUrl:PDFJS+'/cmaps/',cMapPacked:true,standardFontDataUrl:PDFJS+'/standard_fonts/'});
       task.onProgress=({loaded,total})=>{if(total)$('loadMsg').textContent=`신문을 불러오는 중… ${Math.min(99,Math.round(loaded/total*100))}%`};
-      pdf=await task.promise;ready=true;pickViews();await render();
-    }catch(e){$('loading').hidden=true;paper.innerHTML='<div class="error"><b>전자책을 불러오지 못했습니다.</b><br>이 폴더를 웹 서버에 게시한 뒤 접속해 주세요. 파일을 직접 더블클릭한 경우에는 PDF 보안 정책 때문에 표시되지 않을 수 있습니다.</div>';console.error(e)}
+      pdf=await task.promise;
+      const v=(await pdf.getPage(1)).getViewport({scale:1});halfPt=v.width/2;hPt=v.height;
+      ready=true;layout();await show();$('loading').hidden=true;
+    }catch(e){$('loading').hidden=true;scroller.innerHTML='<div class="error"><b>전자책을 불러오지 못했습니다.</b><br>이 폴더를 웹 서버에 게시한 뒤 접속해 주세요. 파일을 직접 더블클릭한 경우에는 PDF 보안 정책 때문에 표시되지 않을 수 있습니다.</div>';console.error(e)}
   </script>
 </body>
 </html>
